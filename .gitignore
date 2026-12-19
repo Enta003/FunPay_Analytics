@@ -1,0 +1,12 @@
+.env
+*.db
+*.sqlite*
+.venv/
+__pycache__/
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+dist/
+build/
+*.egg-info/

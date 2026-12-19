@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#13151A">
+  <title>FunPay Analytics — аналитика продаж</title>
+  <meta name="description" content="Analytics-панель продаж FunPay: выручка, заказы, итоги года.">
+
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+
+  <!-- Telegram Mini App SDK (в обычном браузере безопасно игнорируется) -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div id="app" class="app" data-mode="demo">
+    <!-- ================= Боковая навигация ================= -->
+    <aside class="sidebar" aria-label="Основная навигация">
+      <a class="brand" href="#dashboard" aria-label="FunPay Analytics">
+        <span class="brand__logo" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+            <rect width="32" height="32" rx="9" fill="url(#g1)"/>
+            <path d="M9 22V10.5h9.5M9 16.5h7" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="22.5" cy="21.5" r="2.5" fill="#fff"/>
+            <defs><linearGradient id="g1" x1="0" y1="0" x2="32" y2="32"><stop stop-color="#3B82F6"/><stop offset="1" stop-color="#2B7DE9"/></linearGradient></defs>
+          </svg>
+        </span>
+        <span class="brand__text">
+          <strong>FunPay</strong><span>Analytics</span>
+        </span>
+      </a>
+
+      <nav class="nav" role="tablist" aria-label="Разделы">
+        <button class="nav__item is-active" role="tab" id="tab-dashboard" aria-selected="true" aria-controls="panel-dashboard" data-tab="dashboard">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="9" rx="2"/><rect x="13.5" y="3" width="7.5" height="5.5" rx="2"/><rect x="13.5" y="12" width="7.5" height="9" rx="2"/><rect x="3" y="15.5" width="7.5" height="5.5" rx="2"/></svg>
+          <span>Дашборд</span>
+        </button>
+        <button class="nav__item" role="tab" id="tab-wrapped" aria-selected="false" aria-controls="panel-wrapped" data-tab="wrapped">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.4 5.5 6 .6-4.5 4 1.3 5.9L12 16l-5.2 3 1.3-5.9-4.5-4 6-.6L12 3z"/></svg>
+          <span>Итоги года</span>
+        </button>
+      </nav>
+
+      <div class="sidebar__foot">
+        <div class="sync-mini" id="sync-mini" hidden>
+          <div class="sync-mini__row">
+            <span class="spinner" aria-hidden="true"></span>
+            <span id="sync-mini-text">Синхронизация…</span>
+          </div>
+          <div class="progress progress--sm"><div class="progress__bar progress__bar--indeterminate" id="sync-mini-bar"></div></div>
+        </div>
+        <span class="sidebar__note">Данные: FunPay · <span id="sidebar-mode">демо</span></span>
+      </div>
+    </aside>
+
+    <!-- ================= Основная область ================= -->
+    <div class="main">
+      <header class="topbar">
+        <div class="topbar__title">
+          <h1 id="page-title">Дашборд</h1>
+          <p id="page-subtitle" class="muted">Аналитика продаж за выбранный период</p>
+        </div>
+
+        <div class="topbar__controls">
+          <!-- Режим данных -->
+          <div class="segmented" id="mode-switch" role="group" aria-label="Режим данных">
+            <button type="button" class="segmented__btn" data-demo="false" aria-pressed="false">
+              <span class="dot dot--real" aria-hidden="true"></span>Реальные
+            </button>
+            <button type="button" class="segmented__btn" data-demo="true" aria-pressed="true">
+              <span class="dot dot--demo" aria-hidden="true"></span>Демо
+            </button>
+          </div>
+
+          <!-- Период -->
+          <div class="segmented segmented--period" id="period-switch" role="group" aria-label="Период">
+            <button type="button" class="segmented__btn" data-period="30d" aria-pressed="false">30 дней</button>
+            <button type="button" class="segmented__btn" data-period="90d" aria-pressed="false">90 дней</button>
+            <button type="button" class="segmented__btn" data-period="365d" aria-pressed="false">Год</button>
+            <button type="button" class="segmented__btn is-active" data-period="all" aria-pressed="true">Всё время</button>
+          </div>
+
+          <!-- Синхронизация -->
+          <div class="sync" id="sync">
+            <button type="button" class="btn btn--primary" id="sync-btn" title="Быстрая догрузка новых заказов">
+              <svg class="btn__icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 10-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+              <span id="sync-btn-text">Синхронизировать</span>
+            </button>
+            <button type="button" class="btn btn--primary btn--split" id="sync-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Выбрать режим синхронизации">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+            <div class="menu" id="sync-menu" role="menu" hidden>
+              <button type="button" role="menuitem" class="menu__item" data-mode="quick">
+                <span class="menu__title">Быстрая догрузка</span>
+                <span class="menu__hint">Только новые заказы и обновление статусов активных</span>
+              </button>
+              <button type="button" role="menuitem" class="menu__item" data-mode="full">
+                <span class="menu__title">Полная выгрузка</span>
+                <span class="menu__hint">Вся история продаж с первой до последней страницы</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Вкладки для Telegram Mini App (сайдбар там скрыт) -->
+      <div class="tg-tabs" role="tablist" aria-label="Разделы">
+        <button type="button" class="tg-tabs__btn is-active" role="tab" aria-selected="true" data-tab="dashboard">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="9" rx="2"/><rect x="13.5" y="3" width="7.5" height="5.5" rx="2"/><rect x="13.5" y="12" width="7.5" height="9" rx="2"/><rect x="3" y="15.5" width="7.5" height="5.5" rx="2"/></svg>
+          Дашборд
+        </button>
+        <button type="button" class="tg-tabs__btn" role="tab" aria-selected="false" data-tab="wrapped">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.4 5.5 6 .6-4.5 4 1.3 5.9L12 16l-5.2 3 1.3-5.9-4.5-4 6-.6L12 3z"/></svg>
+          Итоги года
+        </button>
+      </div>
+
+      <!-- Прогресс синхронизации -->
+      <section class="sync-panel" id="sync-panel" hidden aria-live="polite">
+        <div class="sync-panel__head">
+          <div class="sync-panel__title">
+            <span class="spinner" id="sync-spinner" aria-hidden="true"></span>
+            <strong id="sync-title">Синхронизация…</strong>
+          </div>
+          <div class="sync-panel__stats" id="sync-stats"></div>
+          <button type="button" class="icon-btn" id="sync-close" aria-label="Скрыть панель">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+        <div class="progress"><div class="progress__bar" id="sync-bar" style="width:0%"></div></div>
+        <div class="sync-panel__bottom">
+          <div class="sync-log" id="sync-log" aria-label="Журнал синхронизации"></div>
+        </div>
+      </section>
+
+      <!-- ================= Вкладка 1: Дашборд ================= -->
+      <main id="panel-dashboard" class="panel" role="tabpanel" aria-labelledby="tab-dashboard">
+        <section class="kpis" id="kpis" aria-label="Ключевые показатели">
+          <article class="kpi kpi--accent">
+            <div class="kpi__top"><span class="kpi__label">Общая выручка</span><span class="kpi__icon kpi__icon--blue" aria-hidden="true">₽</span></div>
+            <div class="kpi__value" data-kpi="total_revenue">—</div>
+            <div class="kpi__foot"><span class="muted">Только завершённые заказы</span></div>
+          </article>
+          <article class="kpi">
+            <div class="kpi__top"><span class="kpi__label">Успешных заказов</span><span class="kpi__icon kpi__icon--green" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></div>
+            <div class="kpi__value" data-kpi="completed_orders">—</div>
+            <div class="kpi__foot"><span class="muted">из <span data-kpi="total_orders">—</span> сделок · активных: <span data-kpi="active_orders">—</span></span></div>
+          </article>
+          <article class="kpi">
+            <div class="kpi__top"><span class="kpi__label">Средний чек</span><span class="kpi__icon kpi__icon--violet" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V6M4 18h16M8 14l3.5-4 3 2.5L19 8"/></svg></span></div>
+            <div class="kpi__value" data-kpi="avg_check">—</div>
+            <div class="kpi__foot"><span class="muted">Выручка / кол-во успешных</span></div>
+          </article>
+          <article class="kpi">
+            <div class="kpi__top"><span class="kpi__label">Возвраты</span><span class="kpi__icon kpi__icon--red" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></span></div>
+            <div class="kpi__value kpi__value--row" data-kpi="refund_combo">—</div>
+            <div class="kpi__foot">
+              <div class="minibar" aria-hidden="true"><div class="minibar__fill" data-kpi="refund_bar" style="width:0%"></div></div>
+              <span class="muted">Доля от всех сделок периода</span>
+            </div>
+          </article>
+        </section>
+
+        <section class="grid grid--chart">
+          <article class="card card--chart">
+            <header class="card__head">
+              <div>
+                <h2 class="card__title">Выручка и заказы по месяцам</h2>
+                <p class="card__sub muted">Столбцы — выручка (₽), линия — количество заказов</p>
+              </div>
+              <div class="legend" aria-hidden="true">
+                <span class="legend__item"><i class="legend__swatch legend__swatch--blue"></i>Выручка</span>
+                <span class="legend__item"><i class="legend__swatch legend__swatch--violet"></i>Заказы</span>
+              </div>
+            </header>
+            <div class="chart-wrap chart-wrap--tall">
+              <canvas id="chart-monthly" aria-label="График выручки и заказов по месяцам" role="img"></canvas>
+              <div class="chart-empty" id="chart-monthly-empty" hidden>Нет данных за выбранный период</div>
+            </div>
+          </article>
+
+          <article class="card card--donut">
+            <header class="card__head">
+              <div>
+                <h2 class="card__title">Доход по играм</h2>
+                <p class="card__sub muted">Распределение выручки</p>
+              </div>
+            </header>
+            <div class="donut-layout">
+              <div class="chart-wrap chart-wrap--donut">
+                <canvas id="chart-games" aria-label="Кольцевая диаграмма дохода по играм" role="img"></canvas>
+                <div class="donut-center" aria-hidden="true">
+                  <span class="donut-center__label">Всего</span>
+                  <strong class="donut-center__value" id="donut-total">—</strong>
+                </div>
+                <div class="chart-empty" id="chart-games-empty" hidden>Нет данных</div>
+              </div>
+              <ol class="ranking" id="game-ranking" aria-label="Рейтинг игр по выручке"></ol>
+            </div>
+          </article>
+        </section>
+
+        <section class="card">
+          <header class="card__head card__head--wrap">
+            <div>
+              <h2 class="card__title">Топ-10 самых доходных позиций</h2>
+              <p class="card__sub muted">Отсортировано по выручке · всего <span id="top-lots-count">0</span> позиций</p>
+            </div>
+            <div class="card__tools">
+              <label class="search">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+                <input id="lots-search" type="search" placeholder="Поиск по названию, игре, категории…" autocomplete="off" aria-label="Поиск по позициям">
+              </label>
+              <div class="sort" role="group" aria-label="Сортировка">
+                <button type="button" class="sort__btn is-active" data-sort="revenue" aria-pressed="true">По выручке</button>
+                <button type="button" class="sort__btn" data-sort="sales" aria-pressed="false">По продажам</button>
+                <button type="button" class="sort__btn" data-sort="title" aria-pressed="false">По названию</button>
+              </div>
+            </div>
+          </header>
+
+          <div class="table-wrap">
+            <table class="table" id="top-lots-table">
+              <thead>
+                <tr>
+                  <th class="col-idx" scope="col">#</th>
+                  <th scope="col" data-sortable="title">Позиция <span class="th-sort" aria-hidden="true"></span></th>
+                  <th scope="col" class="hide-sm" data-sortable="game">Игра / категория <span class="th-sort" aria-hidden="true"></span></th>
+                  <th scope="col" class="num" data-sortable="sales">Продаж <span class="th-sort" aria-hidden="true"></span></th>
+                  <th scope="col" class="num" data-sortable="revenue">Выручка <span class="th-sort" aria-hidden="true"></span></th>
+                </tr>
+              </thead>
+              <tbody id="top-lots-body">
+                <tr><td colspan="5" class="table-empty">Загрузка…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <!-- ================= Вкладка 2: Итоги года (Wrapped) ================= -->
+      <section id="panel-wrapped" class="panel" role="tabpanel" aria-labelledby="tab-wrapped" hidden>
+        <div class="wrapped-bar">
+          <div class="wrapped-bar__left">
+            <label for="wrapped-year" class="muted">Год:</label>
+            <select id="wrapped-year" class="select" aria-label="Год для итогов"></select>
+          </div>
+          <button type="button" class="btn btn--ghost" id="wrapped-hide-btn" aria-pressed="false">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M4 4l16 16" stroke-width="2.2"/></svg>
+            <span id="wrapped-hide-text">Скрыть суммы (режим стримера)</span>
+          </button>
+        </div>
+
+        <div class="wrapped" id="wrapped">
+          <div class="wrapped__hero">
+            <div class="wrapped__glow" aria-hidden="true"></div>
+            <div class="wrapped__hero-top">
+              <span class="wrapped__badge" id="wrapped-badge">FunPay Wrapped 2026</span>
+              <span class="wrapped__nick" id="wrapped-nick" hidden></span>
+            </div>
+            <p class="wrapped__pre">Твой главный заработок за год</p>
+            <div class="wrapped__hero-value money" data-wrap="revenue">—</div>
+            <p class="wrapped__hero-sub" id="wrapped-revenue-sub">—</p>
+            <div class="wrapped__hero-meta" id="wrapped-hero-meta"></div>
+          </div>
+
+          <div class="wrapped__grid" id="wrapped-grid">
+            <article class="wcard wcard--gold">
+              <span class="wcard__tag">Игра года</span>
+              <h3 class="wcard__title" data-wrap="top_game">—</h3>
+              <p class="wcard__value money" data-wrap="top_game_revenue">—</p>
+              <p class="wcard__sub" data-wrap="top_game_sub">—</p>
+              <div class="wcard__icon" aria-hidden="true">🏆</div>
+            </article>
+
+            <article class="wcard wcard--blue">
+              <span class="wcard__tag">Самый прибыльный месяц</span>
+              <h3 class="wcard__title" data-wrap="top_month">—</h3>
+              <p class="wcard__value money" data-wrap="top_month_revenue">—</p>
+              <p class="wcard__sub" data-wrap="top_month_sub">—</p>
+              <div class="wcard__icon" aria-hidden="true">📈</div>
+            </article>
+
+            <article class="wcard wcard--violet">
+              <span class="wcard__tag">Самый дорогой заказ</span>
+              <h3 class="wcard__title wcard__title--small" data-wrap="max_order_title">—</h3>
+              <p class="wcard__value money" data-wrap="max_order_price">—</p>
+              <p class="wcard__sub" data-wrap="max_order_sub">—</p>
+              <div class="wcard__icon" aria-hidden="true">💎</div>
+            </article>
+
+            <article class="wcard wcard--green">
+              <span class="wcard__tag">Закрытых сделок</span>
+              <h3 class="wcard__title money" data-wrap="closed_deals">—</h3>
+              <p class="wcard__value" data-wrap="closed_days">—</p>
+              <p class="wcard__sub" data-wrap="closed_sub">—</p>
+              <div class="wcard__icon" aria-hidden="true">✅</div>
+            </article>
+
+            <article class="wcard wcard--teal">
+              <span class="wcard__tag">Доля успешных заказов</span>
+              <h3 class="wcard__title" data-wrap="success_rate">—</h3>
+              <div class="wcard__ring" aria-hidden="true">
+                <svg viewBox="0 0 80 80" width="80" height="80">
+                  <circle cx="40" cy="40" r="32" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="8"/>
+                  <circle id="wrapped-ring" cx="40" cy="40" r="32" fill="none" stroke="#10B981" stroke-width="8" stroke-linecap="round" stroke-dasharray="201.06" stroke-dashoffset="201.06" transform="rotate(-90 40 40)"/>
+                </svg>
+                <span id="wrapped-ring-text">0%</span>
+              </div>
+              <p class="wcard__sub" data-wrap="success_sub">—</p>
+            </article>
+
+            <article class="wcard wcard--pink">
+              <span class="wcard__tag">Любимая категория</span>
+              <h3 class="wcard__title wcard__title--small" data-wrap="top_category">—</h3>
+              <p class="wcard__value" data-wrap="top_category_share">—</p>
+              <p class="wcard__sub" data-wrap="top_category_sub">—</p>
+              <div class="wcard__icon" aria-hidden="true">🎮</div>
+            </article>
+          </div>
+
+          <div class="wrapped__footer">
+            <span class="muted">Сформировано в FunPay Analytics · <span id="wrapped-generated">—</span></span>
+            <button type="button" class="btn btn--primary" id="wrapped-share-btn">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 8l5-4 5 4"/><path d="M4 15v4a1 1 0 001 1h14a1 1 0 001-1v-4"/></svg>
+              Поделиться
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <span class="muted">FunPay Analytics · <span id="footer-updated">—</span></span>
+        <button type="button" class="link-btn" id="refresh-btn">Обновить данные</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Глобальные оверлеи -->
+  <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+
+  <div class="overlay" id="empty-overlay" hidden>
+    <div class="overlay__card">
+      <h3>Пока нет реальных данных</h3>
+      <p class="muted">В базе ещё нет сохранённых заказов. Нажмите «Синхронизировать» (нужен <code>FUNPAY_GOLDEN_KEY</code> в <code>.env</code>) — или посмотрите интерфейс в демо-режиме.</p>
+      <div class="overlay__actions">
+        <button type="button" class="btn btn--primary" id="empty-sync-btn">Синхронизировать</button>
+        <button type="button" class="btn btn--ghost" id="empty-demo-btn">Открыть демо-режим</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="skeleton" id="global-loader" aria-hidden="true"></div>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
